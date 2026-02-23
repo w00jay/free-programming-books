@@ -18,6 +18,7 @@ Key Features:
 - Filters to ignore code blocks, inline code, and text within parentheses.
 - Specific check for RTL authors followed by LTR metadata.
 """
+import logging
 import sys
 import os
 import argparse
@@ -329,7 +330,7 @@ def lint_file(path, cfg):
                 # In the following block of code, it's checked if the segment is entirely enclosed in parentheses or brackets.
                 # In fact, if the content inside is purely LTR or RTL, its display is usually
                 # well-isolated by the parentheses or brackets and less prone to BIDI issues.
-                # Mixed LTR/RTL content inside brackets should still be checked.
+
 
                 # Check if the segment is entirely enclosed in parentheses or brackets.
                 m_bracket = BRACKET_CONTENT_RE.fullmatch(s)
@@ -532,24 +533,24 @@ def main():
                         # If the file is a Markdown file, lint it
                         if fn.lower().endswith('.md'):
                             file_path = os.path.normpath(os.path.join(root, fn))
-                            total += 1
-                            issues_found = lint_file(file_path, cfg)
+                total += 1
+                issues_found = lint_file(file_path, cfg)
 
-                            # Process each issue found
-                            for issue_str in issues_found:
-                                log_f.write(issue_str + '\n')
-                                any_issues = True # Flag to check if any issues were found
+                # Process each issue found
+                for issue_str in issues_found:
+                    log_f.write(issue_str + '\n')
+                    any_issues = True # Flag to check if any issues were found
 
-                                # For GitHub Actions PR annotations: print only if the file is changed
-                                # and the issue is on a line that was actually modified or added in the PR
-                                if file_path in changed_files_set:
-                                    m = re.search(r'line=(\d+)', issue_str)
-                                    if m and int(m.group(1)) in changed_lines_map.get(file_path, set()):
-                                        print(issue_str)
+                    # For GitHub Actions PR annotations: print only if the file is changed
+                    # and the issue is on a line that was actually modified or added in the PR
+                    if file_path in changed_files_set:
+                        m = re.search(r'line=(\d+)', issue_str)
+                        if m and int(m.group(1)) in changed_lines_map.get(file_path, set()):
+                            print(issue_str)
 
-                                        # Count errors on changed lines for the exit code logic
-                                        if issue_str.startswith("::error"):
-                                            annotated_errs += 1
+                            # Count errors on changed lines for the exit code logic
+                            if issue_str.startswith("::error"):
+                                annotated_errs += 1
                                 
                                 # Count all errors/warnings for reporting/debugging purposes
                                 if issue_str.startswith("::error") or issue_str.startswith("::warning"):
@@ -592,8 +593,8 @@ def main():
     if not any_issues:
         try:
             os.remove(args.log_file)
-        except Exception:
-            pass
+        except Exception as e:
+            logging.exception(f"Failed to remove log file: {e}")
 
     # Print a debug message to stderr summarizing the linting process
     print(f"::notice ::Processed {total} files, found {errs} issues.")
